@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>行情儀表板</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c14;
+    --surface: #0f1623;
+    --surface2: #161e2e;
+    --border: rgba(148,163,184,0.08);
+    --border2: rgba(148,163,184,0.14);
+    --up: #34d399;
+    --up-bg: rgba(52,211,153,0.08);
+    --down: #f87171;
+    --down-bg: rgba(248,113,113,0.08);
+    --neutral: #94a3b8;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --accent: #60a5fa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans TC', sans-serif;
+    min-height: 100vh;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(96,165,250,0.06), transparent);
+    pointer-events: none; z-index: 0;
+  }
+  .wrapper {
+    position: relative; z-index: 1;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+  .header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .index-name {
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 10px;
+  }
+  .index-price {
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(40px, 8vw, 64px);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--text);
+    transition: color 0.3s;
+  }
+  .index-price.up { color: var(--up); }
+  .index-price.down { color: var(--down); }
+  .change-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    padding: 6px 14px;
+    border-radius: 100px;
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .change-badge.up { background: var(--up-bg); color: var(--up); border: 1px solid rgba(52,211,153,0.2); }
+  .change-badge.down { background: var(--down-bg); color: var(--down); border: 1px solid rgba(248,113,113,0.2); }
+  .change-badge.neutral { background: rgba(148,163,184,0.08); color: var(--neutral); border: 1px solid rgba(148,163,184,0.15); }
+  .header-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  .status-badge {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+  }
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--up);
+    box-shadow: 0 0 6px var(--up);
+    animation: blink 2s infinite;
+  }
+  .dot.loading { background: #fbbf24; box-shadow: 0 0 6px #fbbf24; }
+  .dot.error   { background: var(--down); box-shadow: none; animation: none; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .refresh-btn {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 7px 14px;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .refresh-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .updated-time {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+  }
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, var(--border2), transparent);
+    margin-bottom: 28px;
+  }
+  .sheet-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .sheet-tab {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .sheet-tab.active, .sheet-tab:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(96,165,250,0.06);
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    transition: border-color 0.2s, transform 0.2s;
+    animation: fadeUp 0.4s ease both;
+  }
+  .stat-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    font-family: 'DM Mono', monospace;
+  }
+  .stat-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .stat-value.up { color: var(--up); }
+  .stat-value.down { color: var(--down); }
+  .stat-bar {
+    margin-top: 10px;
+    height: 3px;
+    background: var(--border2);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .stat-bar-fill { height: 100%; border-radius: 2px; transition: width 0.8s ease; }
+  .range-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 24px;
+    margin-bottom: 16px;
+    animation: fadeUp 0.4s 0.2s ease both;
+  }
+  .range-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 16px;
+  }
+  .range-bar-wrap {
+    position: relative;
+    height: 6px;
+    background: var(--border2);
+    border-radius: 3px;
+    margin: 8px 0 12px;
+  }
+  .range-bar-fill {
+    position: absolute;
+    height: 100%;
+    background: linear-gradient(90deg, var(--down), var(--up));
+    border-radius: 3px;
+    width: 100%;
+  }
+  .range-indicator {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 12px; height: 12px;
+    background: white;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px rgba(255,255,255,0.15);
+    transition: left 0.8s ease;
+  }
+  .range-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+  }
+  .range-labels .low { color: var(--down); }
+  .range-labels .high { color: var(--up); }
+  .range-labels .current { color: var(--muted); font-size: 11px; }
+  .table-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    animation: fadeUp 0.4s 0.3s ease both;
+  }
+  .table-header-bar {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .table-header-bar span {
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  tr:last-child td { border-bottom: none; }
+  td {
+    padding: 13px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  td:first-child { color: var(--muted); font-size: 13px; }
+  td:last-child {
+    text-align: right;
+    font-family: 'DM Mono', monospace;
+    font-weight: 500;
+    font-size: 15px;
+  }
+  td.up { color: var(--up); }
+  td.down { color: var(--down); }
+  .state-box {
+    padding: 60px 32px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .spinner {
+    width: 32px; height: 32px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (max-width: 600px) {
+    .wrapper { padding: 24px 16px; }
+    .index-price { font-size: 44px; }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="header-top">
+    <div>
+      <div class="index-name" id="sheet-name">載入中…</div>
+      <div class="index-price" id="main-price">—</div>
+      <div id="change-badge" class="change-badge neutral">—</div>
+    </div>
+    <div class="header-right">
+      <div class="status-badge">
+        <div class="dot loading" id="status-dot"></div>
+        <span id="status-text">讀取中</span>
+      </div>
+      <button class="refresh-btn" onclick="reloadData()">↻ 重新整理</button>
+      <div class="updated-time" id="updated-time"></div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <div class="sheet-tabs" id="sheet-tabs"></div>
+  <div id="main-content">
+    <div class="state-box">
+      <div class="spinner"></div>
+      <div style="font-size:14px">正在讀取行情資料…</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbydHHUtVNRfUJfkUqq1GH2K1dhHgn-G6MX_mP6zei2UyovEurnCbi1uG2uViszecG4hhw/exec';
+
+let allSheets = [];
+let currentSheetIndex = 0;
+
+function setStatus(type, text) {
+  document.getElementById('status-dot').className = 'dot ' + (type === 'ok' ? '' : type);
+  document.getElementById('status-text').textContent = text;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function toNum(v) {
+  const n = parseFloat(String(v).replace(/,/g,''));
+  return isNaN(n) ? null : n;
+}
+
+function fmt(v, d = 2) {
+  const n = toNum(v);
+  if (n === null) return String(v);
+  return n.toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+function renderContent(json) {
+  const sheetName = json.sheetName || '工作表';
+  const currentPrice = toNum(json.headers[1]);
+  const rows = json.rows || [];
+
+  const data = {};
+  rows.forEach(r => { data[String(r[0]).trim()] = r[1]; });
+
+  const prev   = toNum(data['昨收']);
+  const open   = toNum(data['開盤']);
+  const high   = toNum(data['最高']);
+  const low    = toNum(data['最低']);
+  const change = toNum(data['漲跌幅']);
+
+  document.getElementById('sheet-name').textContent = sheetName;
+
+  const priceEl = document.getElementById('main-price');
+  priceEl.textContent = currentPrice !== null ? fmt(currentPrice) : '—';
+  priceEl.className = 'index-price' + (change > 0 ? ' up' : change < 0 ? ' down' : '');
+
+  const badge = document.getElementById('change-badge');
+  if (change !== null) {
+    const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '—';
+    badge.className = `change-badge ${change > 0 ? 'up' : change < 0 ? 'down' : 'neutral'}`;
+    badge.textContent = `${arrow} ${fmt(Math.abs(change))}%`;
+  }
+
+  let html = '';
+
+  // Stats grid
+  const statsItems = [
+    { label: '昨收', value: prev, color: '' },
+    { label: '開盤', value: open, color: open !== null && prev !== null ? (open >= prev ? 'up' : 'down') : '' },
+    { label: '最高', value: high, color: 'up' },
+    { label: '最低', value: low,  color: 'down' },
+  ].filter(s => s.value !== null);
+
+  if (statsItems.length) {
+    html += `<div class="stats-grid">`;
+    statsItems.forEach((s, i) => {
+      let barPct = 50;
+      if (high !== null && low !== null && high !== low)
+        barPct = Math.max(0, Math.min(100, ((s.value - low) / (high - low)) * 100));
+      const barColor = s.color === 'up' ? 'var(--up)' : s.color === 'down' ? 'var(--down)' : 'var(--accent)';
+      html += `<div class="stat-card" style="animation-delay:${i*0.05}s">
+        <div class="stat-label">${escHtml(s.label)}</div>
+        <div class="stat-value ${s.color}">${fmt(s.value)}</div>
+        <div class="stat-bar"><div class="stat-bar-fill" style="width:${barPct}%;background:${barColor}"></div></div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  // Range bar
+  if (high !== null && low !== null && currentPrice !== null) {
+    const pct = high !== low ? Math.max(2, Math.min(98, ((currentPrice - low) / (high - low)) * 100)) : 50;
+    html += `<div class="range-section">
+      <div class="range-label">今日區間</div>
+      <div class="range-bar-wrap">
+        <div class="range-bar-fill"></div>
+        <div class="range-indicator" style="left:${pct}%"></div>
+      </div>
+      <div class="range-labels">
+        <span class="low">▼ ${fmt(low)}</span>
+        <span class="current">現價 ${fmt(currentPrice)}</span>
+        <span class="high">▲ ${fmt(high)}</span>
+      </div>
+    </div>`;
+  }
+
+  // Full table
+  html += `<div class="table-section">
+    <div class="table-header-bar"><span>完整數據</span><span>${rows.length + 1} 項</span></div>
+    <table>`;
+
+  const hNum = toNum(json.headers[1]);
+  const hCls = change !== null ? (change > 0 ? 'up' : change < 0 ? 'down' : '') : '';
+  html += `<tr><td>${escHtml(String(json.headers[0] || '指數'))}</td><td class="${hCls}">${hNum !== null ? fmt(hNum) : escHtml(String(json.headers[1]))}</td></tr>`;
+
+  rows.forEach(r => {
+    const label = String(r[0]);
+    const num = toNum(r[1]);
+    let cls = '';
+    if (label.includes('漲跌')) cls = num > 0 ? 'up' : num < 0 ? 'down' : '';
+    html += `<tr><td>${escHtml(label)}</td><td class="${cls}">${num !== null ? fmt(num) : escHtml(String(r[1]))}</td></tr>`;
+  });
+
+  html += `</table></div>`;
+  document.getElementById('main-content').innerHTML = html;
+  document.getElementById('updated-time').textContent = '更新：' + new Date().toLocaleTimeString('zh-TW', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  setStatus('ok', '即時行情');
+}
+
+async function loadSheet(gid) {
+  setStatus('loading', '讀取中');
+  try {
+    const res = await fetch(`${API_URL}?gid=${gid}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+
+    if (json.allSheets && json.allSheets.length > 1) {
+      allSheets = json.allSheets;
+      document.getElementById('sheet-tabs').innerHTML = allSheets.map((s, i) =>
+        `<div class="sheet-tab ${i===currentSheetIndex?'active':''}" onclick="switchSheet(${i})">${escHtml(s.name)}</div>`
+      ).join('');
+    }
+
+    renderContent(json);
+  } catch(e) {
+    setStatus('error', '讀取失敗');
+    document.getElementById('main-content').innerHTML = `
+      <div class="state-box">
+        <div style="font-size:32px;margin-bottom:12px">⚠️</div>
+        <div style="font-size:15px;color:var(--text);margin-bottom:8px">無法載入資料</div>
+        <div style="font-size:13px;line-height:1.7">${escHtml(e.message)}</div>
+      </div>`;
+  }
+}
+
+function reloadData() {
+  loadSheet(allSheets[currentSheetIndex]?.gid ?? 0);
+}
+
+function switchSheet(idx) {
+  currentSheetIndex = idx;
+  document.querySelectorAll('.sheet-tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  loadSheet(allSheets[idx].gid);
+}
+
+loadSheet(0);
+</script>
+</body>
+</html>
